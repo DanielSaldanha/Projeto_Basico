@@ -1,5 +1,12 @@
 import { Document, Chunk, Message, User } from "@prisma/client";
-import { createDocument, createChunk, findChunksByDocumentId, Documents, Chunks, findDocument, findChunksByEmbeddings, ChunkSimilarity, Messages, createMessage, findUser, Users, createUser } from "../repositories/repository";
+
+import {
+    createDocument, createChunk, findChunksByDocumentId,
+    Documents, Chunks, findDocument, findChunksByEmbeddings,
+    ChunkSimilarity, Messages, createMessage, findUser,
+    Users, createUser, createProcessedMessages
+} from "../repositories/repository";
+
 import { chunkText } from "./chunk.service";
 import { createEmbedding, callLLM } from "./llm.service";
 import redisClient from "../configs/redis/redis";
@@ -80,4 +87,11 @@ export async function createAccount(dados: Users): Promise<User | null> {
     const res = await createUser(dados);
     if (res === null) return null
     return res;
+}
+
+export async function create_verify_processedMessages(messageId: string): Promise<User | null> {
+    const res = await createProcessedMessages(messageId);
+    if (res == null) return null;
+    return res
+
 }

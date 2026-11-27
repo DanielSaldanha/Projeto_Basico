@@ -86,3 +86,10 @@ model Message {
   @@index([conversationId])
   @@map("messages")
 }
+
+model ProcessedMessages{
+  messageId    String   @id @map("message_id")
+  processadaEm DateTime @default(now()) @map("processada_em") @db.Timestamptz
+
+  @@map("mensagens_processadas")
+}

@@ -1,5 +1,5 @@
 import { prisma } from "../configs/prisma/prisma"
-import { Document, Chunk, Conversation, Message, User } from '@prisma/client';
+import { Document, Chunk, Conversation, Message, User, ProcessedMessages } from '@prisma/client';
 
 //obs: você pode retirar o Partial dos parâmeteros dês de que você coloque interrogação (?) nos campos da interface
 export interface Documents {
@@ -32,6 +32,7 @@ export interface Users {
     name: string,
     email: string
 }
+
 
 //DOCUMENTS
 export async function createDocument(dados: Documents): Promise<Document> {
@@ -201,4 +202,20 @@ export async function findUser(email: string): Promise<User | null> {
         return res;
     }
     catch (error) { throw new Error("Erro ao tentar procurar documento: " + error) }
+}
+
+//MESSAGE
+
+export async function findProcessedJob(id: string): Promise<ProcessedMessages | null> {
+    try {
+        const res = await prisma.processed_messages.create({
+            data: {
+                messageId: id
+            },
+        })
+        return res;
+    }
+    catch (error) {
+        throw new Error("Erro na criação de documento: " + error);
+    }
 }
