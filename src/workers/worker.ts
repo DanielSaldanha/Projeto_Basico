@@ -1,8 +1,8 @@
-import { getChannel } from "../rabbitmq/rabbitmq";
+import { getChannel } from "../configs/rabbitmq/rabbitmq";
 import 'dotenv/config';
-import { prisma } from "../prisma/prisma";
+import { prisma } from "../configs/prisma/prisma";
 
-import { create_verify_processedMessages } from "../services/service"
+import { idempotenceProcessedMessages } from "../services/service"
 
 // async function startWorker() {
 //     try {
@@ -68,7 +68,7 @@ async function startWorker_v2() {
             try {
 
                 // 1. Tenta "reservar" o ID. Se já existe, é duplicata.
-                try { const res = await create_verify_processedMessages(messageId) }
+                try { const res = await idempotenceProcessedMessages(messageId) }
                 catch (err) {
                     // Já processada: descarta com segurança
                     channel.ack(msg);
@@ -88,4 +88,75 @@ async function startWorker_v2() {
     }
 }
 
+
+
+const QUEUE_NAME = 'processamento.pedidos';
+const DLQ_NAME = 'processamento.pedidos.dlq';
+const MAX_RETRIES = 4;
+const BASE_DELAY_MS = 2000; // 2 segundos na primeira falha
+
+async function processarRegraDeNegocio(data: unknown): Promise<void> {//retorna erro propositalmente, afim de testar o retry sempre que possivel
+    // Simulação de processamento que pode falhar
+    throw new Error('Serviço externo indisponível');
+}
+
+async function startWorker_v3_withRetry() {
+    try {
+        const channel = await getChannel();
+        //sem o prefetch o worker acaba tentando processar varias mensagens ao mesmo tempo 
+        await channel.prefetch(1); // processa 1 por vez
+        console.log('[Worker Webhook] Conectado e aguardando eventos...');
+
+        await channel.consume('events_userPrompt', async (msg) => {
+            if (!msg) return;
+            const messageId = msg.properties.messageId;
+
+            //cabeçalho unico por operação que não precisa ser configurado na fila
+            const headers = msg.properties.headers || {};
+            const retryCount = Number(headers['x-retry-count'] || 0);
+
+            try {
+
+                const payload = JSON.parse(msg.content.toString());
+                await processarRegraDeNegocio(payload);
+                channel.ack(msg); // 3. ack só depois do commit
+
+            } catch (error) {
+                if (retryCount < MAX_RETRIES) {
+                    // Cálculo de Backoff Exponencial: 2s, 4s, 8s, 16s... + jitter
+                    const exponentialDelay = BASE_DELAY_MS * Math.pow(2, retryCount);
+                    const jitter = Math.floor(Math.random() * 500);
+                    const deliveryTimestamp = Date.now() + exponentialDelay + jitter;
+
+                    // Republicação com delay nativo (timestamp Unix futuro em ms)
+                    channel.sendToQueue(QUEUE_NAME, msg.content, {
+                        persistent: true,
+                        headers: {
+                            ...headers,
+                            'x-retry-count': retryCount + 1,
+                            'x-opt-delivery-time': deliveryTimestamp,
+                        },
+                    });
+
+                    // Remove a mensagem original falhada da fila
+                    channel.ack(msg);
+                } else {
+                    // Esgotou tentativas: envia para DLQ
+                    channel.sendToQueue(DLQ_NAME, msg.content, {
+                        persistent: true,
+                        headers: {
+                            ...headers,
+                            'x-last-error': error instanceof Error ? error.message : 'Erro desconhecido',
+                        },
+                    });
+
+                    channel.ack(msg);
+                }
+            }
+        }, { noAck: false });
+
+    } catch (err) {
+        throw new Error("erro: " + err)
+    }
+}
 //chame uma das duas funções para iniciar o worker (obs: a primeira é inadequada)

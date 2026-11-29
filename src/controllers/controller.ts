@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { createDocsAndChunks, searchChunks, searchDoc, searchSimilarChunks, interactLLM, verifyAccount, createAccount } from "../services/service";
 import { streamLLM } from "../services/llm.service";
-import { generateToken, verifyToken, verifyToken_ClaimUserId } from "../services/auth.service";
+import { generateToken, verifyToken } from "../services/auth.service";
 import { credit } from "../services/redis.service";
 import { enqueue } from "../services/queue.service";
 import jwt from "jsonwebtoken";
@@ -105,8 +105,7 @@ export async function enqueuePrompt(req: Request, res: Response): Promise<Respon
     const authHeader = req.headers.authorization; // "Bearer eyJhbG..."
     if (!authHeader) return res.status(401).json({ error: "Token ausente" });
     const token = authHeader.split(" ")[1];
-    const userId = await verifyToken_ClaimUserId(token)
-    if (typeof req.params.dado !== "string" || typeof userId !== "string") return res.status(400).send("os corpo da requisição deve ser string")
-    await enqueue(req.params.dado, userId)
+    if (typeof req.params.dado !== "string") return res.status(400).send("os corpo da requisição deve ser string")
+    await enqueue(req.params.dado)
     return res.status(200);
 }

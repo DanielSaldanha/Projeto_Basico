@@ -1,5 +1,5 @@
 import { prisma } from "../configs/prisma/prisma"
-import { Document, Chunk, Conversation, Message, User, ProcessedMessages } from '@prisma/client';
+import { Document, Chunk, Conversation, Message, User, ProcessedMessages, Prisma } from '@prisma/client';
 
 //obs: você pode retirar o Partial dos parâmeteros dês de que você coloque interrogação (?) nos campos da interface
 export interface Documents {
@@ -206,9 +206,9 @@ export async function findUser(email: string): Promise<User | null> {
 
 //MESSAGE
 
-export async function findProcessedJob(id: string): Promise<ProcessedMessages | null> {
+export async function createProcessedMessages(id: string): Promise<ProcessedMessages | null> {
     try {
-        const res = await prisma.processed_messages.create({
+        const res = await prisma.processedMessages.create({
             data: {
                 messageId: id
             },
@@ -216,6 +216,26 @@ export async function findProcessedJob(id: string): Promise<ProcessedMessages | 
         return res;
     }
     catch (error) {
-        throw new Error("Erro na criação de documento: " + error);
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+            return null;
+        }
+        throw error;
+    }
+}
+
+export async function deleteProcessedMessages(id: string): Promise<ProcessedMessages | null> {
+    try {
+        const res = await prisma.processedMessages.delete({
+            where: {
+                messageId: id
+            },
+        })
+        return res;
+    }
+    catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+            return null;
+        }
+        throw error;
     }
 }

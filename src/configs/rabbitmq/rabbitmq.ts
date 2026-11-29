@@ -33,8 +33,14 @@ export async function getChannel(): Promise<amqp.Channel> {
         await connectRabbitMQ();
     }
     if (!queuesReady && channel) {
-        await channel.assertQueue('events_userPrompt', { durable: true });
-        await channel.assertQueue('events_DLQ', { durable: true });
+        await channel.assertQueue('events_userPrompt', {
+            durable: true,
+            arguments: { 'x-queue-type': 'quorum' }
+        });
+        await channel.assertQueue('events_DLQ', {
+            durable: true,
+            arguments: { 'x-queue-type': 'quorum' }
+        });
         queuesReady = true;
     }
     if (!channel) {

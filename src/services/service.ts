@@ -1,10 +1,10 @@
-import { Document, Chunk, Message, User } from "@prisma/client";
+import { Document, Chunk, Message, User, ProcessedMessages } from "@prisma/client";
 
 import {
     createDocument, createChunk, findChunksByDocumentId,
     Documents, Chunks, findDocument, findChunksByEmbeddings,
     ChunkSimilarity, Messages, createMessage, findUser,
-    Users, createUser, createProcessedMessages
+    Users, createUser, createProcessedMessages, deleteProcessedMessages
 } from "../repositories/repository";
 
 import { chunkText } from "./chunk.service";
@@ -89,8 +89,15 @@ export async function createAccount(dados: Users): Promise<User | null> {
     return res;
 }
 
-export async function create_verify_processedMessages(messageId: string): Promise<User | null> {
+export async function idempotenceProcessedMessages(messageId: string): Promise<ProcessedMessages | null> {
     const res = await createProcessedMessages(messageId);
+    if (res == null) return null;
+    return res
+
+}
+
+export async function cleanIdempotence(messageId: string): Promise<ProcessedMessages | null> {
+    const res = await deleteProcessedMessages(messageId);
     if (res == null) return null;
     return res
 
